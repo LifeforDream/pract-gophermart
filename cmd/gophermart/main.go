@@ -1,3 +1,54 @@
 package main
 
-func main() {}
+import (
+	"context"
+	"log"
+	"net/http"
+	"os"
+	"os/signal"
+	"time"
+
+	"github.com/LifeforDream/pract-gophermart/internal/logging"
+	"go.uber.org/zap"
+)
+
+func main() {
+	serverOptions, err := parseOptions()
+	if err != nil {
+		log.Fatal(err)
+	}
+	logger, err := logging.Initialize("info")
+	if err != nil {
+		log.Fatal(err)
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	srv := &http.Server{
+		Addr: serverOptions.RunAddr,
+		// Handler: router.MetricsRouter(h, logs.WithLogging(logger), mwhash.WithHash(serverOptions.HashKey, logger), middleware.StripSlashes, mwcompress.Compress(logger)),
+	}
+
+	serverErr := make(chan error, 1)
+	go func() {
+		logger.Info("Running server", zap.String("address", serverOptions.RunAddr))
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			serverErr <- err
+		}
+	}()
+
+	select {
+	case <-ctx.Done(): //SIGINT
+	case err := <-serverErr:
+		logger.Fatal("Failed to start application", zap.Error(err))
+	}
+
+	// after SIGINT we give server 5 seconds to cleanup
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err = srv.Shutdown(shutdownCtx)
+	if err != nil {
+		logger.Fatal("Failed to gracefully shutdown the server", zap.Error(err))
+	}
+}

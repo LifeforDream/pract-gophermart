@@ -21,3 +21,7 @@ vendor/
 # IDEs directories
 .idea
 .vscode
+
+# LLMs
+CLAUDE.md
+AGENTS.md
