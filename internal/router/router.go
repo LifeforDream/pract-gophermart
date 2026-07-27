@@ -1,17 +1,26 @@
 package router
 
 import (
-	"net/http"
-
+	"github.com/LifeforDream/pract-gophermart/internal/auth"
+	"github.com/LifeforDream/pract-gophermart/internal/handler"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 )
 
-func NewRouter() chi.Router {
+type Handlers struct {
+	Auth *handler.AuthHandler
+}
+
+func NewRouter(h Handlers, tm *auth.TokenManager) chi.Router {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
+
+	r.Post("/api/user/register", h.Auth.Register)
+	r.Post("/api/user/login", h.Auth.Login)
+
+	r.Group(func(protected chi.Router) {
+		protected.Use(handler.Auth(tm))
+	})
 	return r
 }
-
-var _ http.Handler = NewRouter()

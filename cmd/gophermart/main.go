@@ -8,9 +8,12 @@ import (
 	"os/signal"
 	"time"
 
+	"github.com/LifeforDream/pract-gophermart/internal/auth"
+	"github.com/LifeforDream/pract-gophermart/internal/handler"
 	"github.com/LifeforDream/pract-gophermart/internal/logging"
 	"github.com/LifeforDream/pract-gophermart/internal/repository/postgres"
 	"github.com/LifeforDream/pract-gophermart/internal/router"
+	"github.com/LifeforDream/pract-gophermart/internal/service"
 	"go.uber.org/zap"
 )
 
@@ -36,7 +39,16 @@ func main() {
 	}
 	defer pool.Close()
 
-	r := router.NewRouter()
+	if serverOptions.JwtSecret == "" {
+		logger.Fatal("empty jwt secret")
+	}
+	tm := auth.NewTokenManager(serverOptions.JwtSecret, serverOptions.JwtTtl)
+	userRepo := postgres.NewUserRepository(pool)
+	authSvc := service.NewAuthService(userRepo, tm)
+	authHandler := handler.NewAuthHandler(authSvc)
+	r := router.NewRouter(router.Handlers{
+		Auth: authHandler,
+	}, tm)
 
 	srv := &http.Server{
 		Addr:    serverOptions.RunAddr,
