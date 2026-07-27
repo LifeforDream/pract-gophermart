@@ -1,11 +1,17 @@
 package router
 
-// func MetricsRouter(h *handler.Handler, middlewares ...func(http.Handler) http.Handler) chi.Router {
-// 	r := chi.NewRouter()
+import (
+	"net/http"
 
-// 	for _, middleware := range middlewares {
-// 		r.Use(middleware)
-// 	}
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+)
 
-// 	return r
-// }
+func NewRouter() chi.Router {
+	r := chi.NewRouter()
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.RequestID)
+	return r
+}
+
+var _ http.Handler = NewRouter()

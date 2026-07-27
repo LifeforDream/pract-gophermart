@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/LifeforDream/pract-gophermart/internal/logging"
+	"github.com/LifeforDream/pract-gophermart/internal/repository/postgres"
+	"github.com/LifeforDream/pract-gophermart/internal/router"
 	"go.uber.org/zap"
 )
 
@@ -25,9 +27,20 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
+	if err := postgres.Migrate(serverOptions.DatabaseDsn); err != nil {
+		logger.Fatal("migrate", zap.Error(err))
+	}
+	pool, err := postgres.NewPool(ctx, serverOptions.DatabaseDsn)
+	if err != nil {
+		logger.Fatal("connect to db", zap.Error(err))
+	}
+	defer pool.Close()
+
+	r := router.NewRouter()
+
 	srv := &http.Server{
-		Addr: serverOptions.RunAddr,
-		// Handler: router.MetricsRouter(h, logs.WithLogging(logger), mwhash.WithHash(serverOptions.HashKey, logger), middleware.StripSlashes, mwcompress.Compress(logger)),
+		Addr:    serverOptions.RunAddr,
+		Handler: r,
 	}
 
 	serverErr := make(chan error, 1)
