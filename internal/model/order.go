@@ -2,6 +2,7 @@ package model
 
 import "time"
 
+// OrderStatus represents status of the order in GopherMart system
 type OrderStatus string
 
 const (
@@ -11,11 +12,17 @@ const (
 	OrderStatusInvalid    OrderStatus = "INVALID"
 )
 
+// Order represents User's Order: When, Who, How Much
 type Order struct {
-	ID         int64       `json:"id,omitempty"`
-	Number     string      `json:"number,omitempty"`
-	Status     OrderStatus `json:"status,omitempty"`
-	UserID     string      `json:"user_id,omitempty"`
-	Accrual    *float64    `json:"accrual,omitempty"`
-	UploadedAt time.Time   `json:"uploaded_at,omitempty"`
+	// Number is unique number of the order
+	Number string
+	// Status is the status in the GopherMart system
+	Status OrderStatus
+	// UserID is the reference of the user that created the order
+	UserID string
+	// Accrual is the amount of point accrued for that order
+	Accrual *float64
+	// UploadedAt is the time when order got into the system
+	// Note it is not the actual time of the order
+	UploadedAt time.Time
 }
