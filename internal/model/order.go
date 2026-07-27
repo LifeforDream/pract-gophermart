@@ -19,7 +19,7 @@ type Order struct {
 	// Status is the status in the GopherMart system
 	Status OrderStatus
 	// UserID is the reference of the user that created the order
-	UserID string
+	UserID int64
 	// Accrual is the amount of point accrued for that order
 	Accrual *float64
 	// UploadedAt is the time when order got into the system
