@@ -7,7 +7,8 @@ import (
 )
 
 type OrderRepository interface {
-	// Create returns ErrNotFound never; callers must check GetByNumber first for conflicts.
+	// Create returns ErrOrderNumberTaken if the number already exists. Callers should
+	// rely on this instead of checking existence first, to stay race-safe.
 	Create(ctx context.Context, userID int64, number string) (*model.Order, error)
 	// GetByNumber returns ErrNotFound if no order with this number exists.
 	GetByNumber(ctx context.Context, number string) (*model.Order, error)

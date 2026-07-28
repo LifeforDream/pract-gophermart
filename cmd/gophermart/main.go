@@ -42,12 +42,19 @@ func main() {
 	if serverOptions.JwtSecret == "" {
 		logger.Fatal("empty jwt secret")
 	}
+
 	tm := auth.NewTokenManager(serverOptions.JwtSecret, serverOptions.JwtTtl)
 	userRepo := postgres.NewUserRepository(pool)
 	authSvc := service.NewAuthService(userRepo, tm)
 	authHandler := handler.NewAuthHandler(authSvc)
+
+	orderRepo := postgres.NewOrderRepository(pool)
+	orderSvc := service.NewOrderService(orderRepo)
+	orderHandler := handler.NewOrderHandler(orderSvc)
+
 	r := router.NewRouter(router.Handlers{
-		Auth: authHandler,
+		Auth:  authHandler,
+		Order: orderHandler,
 	}, tm)
 
 	srv := &http.Server{

@@ -8,7 +8,8 @@ import (
 )
 
 type Handlers struct {
-	Auth *handler.AuthHandler
+	Auth  *handler.AuthHandler
+	Order *handler.OrderHandler
 }
 
 func NewRouter(h Handlers, tm *auth.TokenManager) chi.Router {
@@ -21,6 +22,9 @@ func NewRouter(h Handlers, tm *auth.TokenManager) chi.Router {
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(handler.Auth(tm))
+
+		protected.Post("/api/user/orders", h.Order.Submit)
+		protected.Get("/api/user/orders", h.Order.List)
 	})
 	return r
 }

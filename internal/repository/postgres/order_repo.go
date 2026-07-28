@@ -6,7 +6,9 @@ import (
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
 	"github.com/LifeforDream/pract-gophermart/internal/repository"
+	"github.com/jackc/pgerrcode"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -22,10 +24,14 @@ func (r *OrderRepository) Create(ctx context.Context, userID int64, number strin
 	var o model.Order
 	err := r.pool.QueryRow(ctx,
 		`INSERT INTO orders (number, user_id, status) VALUES ($1, $2, $3)
-		RETURNING number, user_id, status, accrual, uploaded_at`,
+                 RETURNING number, user_id, status, accrual, uploaded_at`,
 		number, userID, model.OrderStatusNew,
 	).Scan(&o.Number, &o.UserID, &o.Status, &o.Accrual, &o.UploadedAt)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
+			return nil, repository.ErrOrderNumberTaken
+		}
 		return nil, err
 	}
 	return &o, nil
