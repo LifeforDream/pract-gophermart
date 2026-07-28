@@ -9,24 +9,24 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
-	"github.com/LifeforDream/pract-gophermart/internal/repository"
+	"github.com/LifeforDream/pract-gophermart/internal/repository/test_repository"
 	"github.com/LifeforDream/pract-gophermart/internal/service"
 )
 
 func TestOrderService_SubmitOrder_New(t *testing.T) {
-	svc := service.NewOrderService(repository.NewFakeOrderRepo())
+	svc := service.NewOrderService(test_repository.NewFakeOrderRepo())
 	err := svc.SubmitOrder(context.Background(), 1, "12345678903")
 	assert.NoError(t, err)
 }
 
 func TestOrderService_SubmitOrder_InvalidLuhn(t *testing.T) {
-	svc := service.NewOrderService(repository.NewFakeOrderRepo())
+	svc := service.NewOrderService(test_repository.NewFakeOrderRepo())
 	err := svc.SubmitOrder(context.Background(), 1, "12345678901")
 	assert.True(t, errors.Is(err, model.ErrOrderNumberInvalid))
 }
 
 func TestOrderService_SubmitOrder_SameUserResubmits(t *testing.T) {
-	repo := repository.NewFakeOrderRepo()
+	repo := test_repository.NewFakeOrderRepo()
 	svc := service.NewOrderService(repo)
 	ctx := context.Background()
 
@@ -36,7 +36,7 @@ func TestOrderService_SubmitOrder_SameUserResubmits(t *testing.T) {
 }
 
 func TestOrderService_SubmitOrder_DifferentUserConflict(t *testing.T) {
-	repo := repository.NewFakeOrderRepo()
+	repo := test_repository.NewFakeOrderRepo()
 	svc := service.NewOrderService(repo)
 	ctx := context.Background()
 
@@ -46,7 +46,7 @@ func TestOrderService_SubmitOrder_DifferentUserConflict(t *testing.T) {
 }
 
 func TestOrderService_SubmitOrder_ConflictLookupFails(t *testing.T) {
-	repo := repository.NewFakeOrderRepo()
+	repo := test_repository.NewFakeOrderRepo()
 	svc := service.NewOrderService(repo)
 	ctx := context.Background()
 
@@ -59,7 +59,7 @@ func TestOrderService_SubmitOrder_ConflictLookupFails(t *testing.T) {
 }
 
 func TestOrderService_ListOrders(t *testing.T) {
-	repo := repository.NewFakeOrderRepo()
+	repo := test_repository.NewFakeOrderRepo()
 	svc := service.NewOrderService(repo)
 	ctx := context.Background()
 

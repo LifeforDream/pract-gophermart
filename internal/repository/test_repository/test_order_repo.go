@@ -1,10 +1,11 @@
-package repository
+package test_repository
 
 import (
 	"context"
 	"time"
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
+	"github.com/LifeforDream/pract-gophermart/internal/repository"
 )
 
 type FakeOrderRepo struct {
@@ -20,7 +21,7 @@ func NewFakeOrderRepo() *FakeOrderRepo {
 
 func (f *FakeOrderRepo) Create(ctx context.Context, userID int64, number string) (*model.Order, error) {
 	if _, taken := f.byNumber[number]; taken {
-		return nil, ErrOrderNumberTaken
+		return nil, repository.ErrOrderNumberTaken
 	}
 	o := &model.Order{Number: number, UserID: userID, Status: model.OrderStatusNew, UploadedAt: time.Now()}
 	f.byNumber[number] = o
@@ -34,7 +35,7 @@ func (f *FakeOrderRepo) GetByNumber(ctx context.Context, number string) (*model.
 	}
 	o, ok := f.byNumber[number]
 	if !ok {
-		return nil, ErrNotFound
+		return nil, repository.ErrNotFound
 	}
 	return o, nil
 }

@@ -12,13 +12,9 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/LifeforDream/pract-gophermart/internal/handler"
-	"github.com/LifeforDream/pract-gophermart/internal/repository"
+	"github.com/LifeforDream/pract-gophermart/internal/repository/test_repository"
 	"github.com/LifeforDream/pract-gophermart/internal/service"
 )
-
-// TestUserIDKey lets handler tests inject a fixed user ID without going through
-// the real Auth middleware.
-const TestUserIDKey = handler.UserIDContextKey
 
 func withFixedUser(userID int64) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -28,7 +24,7 @@ func withFixedUser(userID int64) func(http.Handler) http.Handler {
 	}
 }
 
-func newOrderTestRouter(repo *repository.FakeOrderRepo, userID int64) chi.Router {
+func newOrderTestRouter(repo *test_repository.FakeOrderRepo, userID int64) chi.Router {
 	svc := service.NewOrderService(repo)
 	h := handler.NewOrderHandler(svc)
 
@@ -39,7 +35,7 @@ func newOrderTestRouter(repo *repository.FakeOrderRepo, userID int64) chi.Router
 }
 
 func TestOrderHandler_SubmitNewOrder(t *testing.T) {
-	r := newOrderTestRouter(repository.NewFakeOrderRepo(), 1)
+	r := newOrderTestRouter(test_repository.NewFakeOrderRepo(), 1)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/user/orders", strings.NewReader("12345678903"))
 	rec := httptest.NewRecorder()
@@ -49,7 +45,7 @@ func TestOrderHandler_SubmitNewOrder(t *testing.T) {
 }
 
 func TestOrderHandler_SubmitInvalidNumber(t *testing.T) {
-	r := newOrderTestRouter(repository.NewFakeOrderRepo(), 1)
+	r := newOrderTestRouter(test_repository.NewFakeOrderRepo(), 1)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/user/orders", strings.NewReader("12345678901"))
 	rec := httptest.NewRecorder()
@@ -59,7 +55,7 @@ func TestOrderHandler_SubmitInvalidNumber(t *testing.T) {
 }
 
 func TestOrderHandler_SubmitDuplicateBySameUser(t *testing.T) {
-	repo := repository.NewFakeOrderRepo()
+	repo := test_repository.NewFakeOrderRepo()
 	r := newOrderTestRouter(repo, 1)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/user/orders", strings.NewReader("12345678903"))
@@ -73,7 +69,7 @@ func TestOrderHandler_SubmitDuplicateBySameUser(t *testing.T) {
 }
 
 func TestOrderHandler_ListOrders(t *testing.T) {
-	repo := repository.NewFakeOrderRepo()
+	repo := test_repository.NewFakeOrderRepo()
 	r := newOrderTestRouter(repo, 1)
 
 	req := httptest.NewRequest(http.MethodPost, "/api/user/orders", strings.NewReader("12345678903"))
@@ -89,7 +85,7 @@ func TestOrderHandler_ListOrders(t *testing.T) {
 }
 
 func TestOrderHandler_ListOrdersEmpty(t *testing.T) {
-	r := newOrderTestRouter(repository.NewFakeOrderRepo(), 1)
+	r := newOrderTestRouter(test_repository.NewFakeOrderRepo(), 1)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/user/orders", nil)
 	rec := httptest.NewRecorder()
