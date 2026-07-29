@@ -1,6 +1,9 @@
 package router
 
 import (
+	"compress/gzip"
+	"net/http"
+
 	"github.com/LifeforDream/pract-gophermart/internal/auth"
 	"github.com/LifeforDream/pract-gophermart/internal/handler"
 	"github.com/go-chi/chi/v5"
@@ -13,10 +16,27 @@ type Handlers struct {
 	Balance *handler.BalanceHandler
 }
 
+func Decompress(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Content-Encoding") == "gzip" {
+			gz, err := gzip.NewReader(r.Body)
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			defer gz.Close()
+			r.Body = gz
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func NewRouter(h Handlers, tm *auth.TokenManager) chi.Router {
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.RequestID)
+	r.Use(middleware.Compress(5, "application/json", "text/plain"))
+	r.Use(Decompress)
 
 	r.Post("/api/user/register", h.Auth.Register)
 	r.Post("/api/user/login", h.Auth.Login)

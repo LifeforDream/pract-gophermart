@@ -24,13 +24,13 @@ func (r *WithdrawalRepository) Withdraw(ctx context.Context, userID int64, order
 	defer tx.Rollback(ctx)
 	// lock for possible race conditions
 	if _, err := tx.Exec(ctx,
-		`SELECT id FROM users WHERE id $1 FOR UPDATE`,
+		`SELECT id FROM users WHERE id = $1 FOR UPDATE`,
 		userID); err != nil {
 		return err
 	}
 	var current float64
 	err = tx.QueryRow(ctx,
-		`select coalesce((select SUM(accrual) FORM orders where user_id = $1 and status = 'PROCESSED'), 0) - coalesce((select SUN(sum) from withdrawals where user_id = $1), 0)`,
+		`select coalesce((select SUM(accrual) FROM orders where user_id = $1 and status = 'PROCESSED'), 0) - coalesce((select SUM(sum) from withdrawals where user_id = $1), 0)`,
 		userID).Scan(&current)
 	if err != nil {
 		return err

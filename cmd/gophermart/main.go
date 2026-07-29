@@ -8,6 +8,7 @@ import (
 	"os/signal"
 	"time"
 
+	"github.com/LifeforDream/pract-gophermart/internal/accrualclient"
 	"github.com/LifeforDream/pract-gophermart/internal/auth"
 	"github.com/LifeforDream/pract-gophermart/internal/handler"
 	"github.com/LifeforDream/pract-gophermart/internal/logging"
@@ -76,16 +77,29 @@ func main() {
 		}
 	}()
 
+	accrualHTTPClient := accrualclient.New(serverOptions.AccrualServiceAddr)
+	poller := service.NewAccrualPoller(orderRepo, accrualHTTPClient, logger, serverOptions.AccrualPollInterval, serverOptions.AccrualBatchSize, serverOptions.PollerWorkerCount)
+
+	pollerCtx, stopPoller := context.WithCancel(context.Background())
+	pollerDone := make(chan struct{})
+	go func() {
+		poller.Run(pollerCtx)
+		close(pollerDone)
+	}()
+
 	select {
-	case <-ctx.Done(): //SIGINT
+	case <-ctx.Done():
+		logger.Info("shutdown signal received")
 	case err := <-serverErr:
-		logger.Fatal("Failed to start application", zap.Error(err))
+		logger.Error("server error", zap.Error(err))
 	}
 
 	// after SIGINT we give server 5 seconds to cleanup
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	err = srv.Shutdown(shutdownCtx)
+	stopPoller()
+	<-pollerDone
 	if err != nil {
 		logger.Fatal("Failed to gracefully shutdown the server", zap.Error(err))
 	}

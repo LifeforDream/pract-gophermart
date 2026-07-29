@@ -19,8 +19,8 @@ func (r *BalanceRepository) GetBalance(ctx context.Context, userID int64) (model
 	var b model.Balance
 	err := r.pool.QueryRow(ctx,
 		`select
-	coalesce((select SUM(accrual) FORM orders where user_id = $1 and status = 'PROCESSED'), 0) - coalesce((select SUN(sum) from withdrawals where user_id = $1), 0) as current,
-	coalesce((select SUM(sum) from withdrawals where user_id = $1), 0) as withdrawn`,
+	coalesce((select SUM(accrual) FROM orders where user_id = $1 and status = 'PROCESSED'), 0) - coalesce((select SUM(sum) from withdrawals where user_id = $1), 0) as current,
+	coalesce((select SUM(sum) FROM withdrawals where user_id = $1), 0) as withdrawn`,
 		userID).Scan(&b.Current, &b.Withdrawn)
 	if err != nil {
 		return model.Balance{}, err

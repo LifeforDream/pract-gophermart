@@ -74,7 +74,7 @@ func (p *AccrualPoller) Run(ctx context.Context) {
 	jobs := make(chan model.Order, p.batchSize)
 	var wg sync.WaitGroup
 	wg.Add(p.workerCount)
-	for i := 0; i < p.workerCount; i++ {
+	for range p.workerCount {
 		go func() {
 			defer wg.Done()
 			p.worker(ctx, jobs)

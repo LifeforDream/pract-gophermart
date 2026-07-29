@@ -9,11 +9,14 @@ import (
 )
 
 type ServerOptions struct {
-	RunAddr            string        `env:"RUN_ADDRESS"`
-	DatabaseDsn        string        `env:"DATABASE_URI"`
-	AccrualServiceAddr string        `env:"ACCRUAL_SYSTEM_ADDRESS"`
-	JwtSecret          string        `env:"JWT_SECRET"`
-	JwtTtl             time.Duration `env:"JWT_TTL"`
+	RunAddr             string        `env:"RUN_ADDRESS"`
+	DatabaseDsn         string        `env:"DATABASE_URI"`
+	AccrualServiceAddr  string        `env:"ACCRUAL_SYSTEM_ADDRESS"`
+	AccrualBatchSize    int           `env:"ACCRUAL_BATCH_SIZE"`
+	AccrualPollInterval time.Duration `env:"ACCRUAL_POLL_INTERVAL"`
+	PollerWorkerCount   int           `env:"WORKER_COUNT"`
+	JwtSecret           string        `env:"JWT_SECRET"`
+	JwtTtl              time.Duration `env:"JWT_TTL"`
 }
 
 func parseOptions(args ...string) (*ServerOptions, error) {
@@ -23,6 +26,9 @@ func parseOptions(args ...string) (*ServerOptions, error) {
 	fs.StringVar(&serverOptions.RunAddr, "a", "localhost:8080", "address and port to run server")
 	fs.StringVar(&serverOptions.DatabaseDsn, "d", "", "connection string to connect to database")
 	fs.StringVar(&serverOptions.AccrualServiceAddr, "r", "", "address of accrual system")
+	fs.IntVar(&serverOptions.AccrualBatchSize, "b", 20, "batch size of background order poller")
+	fs.DurationVar(&serverOptions.AccrualPollInterval, "i", 2*time.Second, "interval of polling accrual service")
+	fs.IntVar(&serverOptions.PollerWorkerCount, "w", 5, "worker pool size")
 	fs.StringVar(&serverOptions.JwtSecret, "s", "secret", "jwt secret for auth")
 	fs.DurationVar(&serverOptions.JwtTtl, "t", 3*time.Hour, "ttl for jwt token")
 

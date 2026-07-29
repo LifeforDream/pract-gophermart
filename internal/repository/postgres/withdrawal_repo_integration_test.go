@@ -89,7 +89,7 @@ func TestWithdrawalRepository_ConcurrentWithdrawalsDoNotOverdraw(t *testing.T) {
 	}
 
 	successes := 0
-	for i := 0; i < attempts; i++ {
+	for range attempts {
 		err := <-results
 		if err == nil {
 			successes++
