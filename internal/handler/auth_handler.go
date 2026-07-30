@@ -33,6 +33,20 @@ func decodeCredentials(r *http.Request) (login, password string, ok bool) {
 	return req.Login, req.Password, true
 }
 
+// Register handles POST /api/user/register: registers a new user by
+// login/password and automatically authenticates them on success.
+//
+// @Summary      Register a new user
+// @Description  Registers a user by login/password and logs them in automatically on success.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        credentials  body  credentialsRequest  true  "Login and password"
+// @Success      200  "User registered and authenticated; token in the Authorization response header"
+// @Failure      400  "Malformed request"
+// @Failure      409  "Login already taken"
+// @Failure      500  "Internal server error"
+// @Router       /api/user/register [post]
 func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	login, password, ok := decodeCredentials(r)
 	if !ok {
@@ -54,6 +68,20 @@ func (h *AuthHandler) Register(w http.ResponseWriter, r *http.Request) {
 	respondStatus(w, http.StatusOK)
 }
 
+// Login handles POST /api/user/login: authenticates a user by
+// login/password.
+//
+// @Summary      Authenticate a user
+// @Description  Authenticates by login/password.
+// @Tags         auth
+// @Accept       json
+// @Produce      json
+// @Param        credentials  body  credentialsRequest  true  "Login and password"
+// @Success      200  "Authenticated; token in the Authorization response header"
+// @Failure      400  "Malformed request"
+// @Failure      401  "Invalid login/password pair"
+// @Failure      500  "Internal server error"
+// @Router       /api/user/login [post]
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 	login, password, ok := decodeCredentials(r)
 	if !ok {

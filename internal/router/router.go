@@ -8,6 +8,7 @@ import (
 	"github.com/LifeforDream/pract-gophermart/internal/handler"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+	httpSwagger "github.com/swaggo/http-swagger/v2"
 )
 
 type Handlers struct {
@@ -40,6 +41,7 @@ func NewRouter(h Handlers, tm *auth.TokenManager) chi.Router {
 
 	r.Post("/api/user/register", h.Auth.Register)
 	r.Post("/api/user/login", h.Auth.Login)
+	r.Get("/swagger/*", httpSwagger.WrapHandler)
 
 	r.Group(func(protected chi.Router) {
 		protected.Use(handler.Auth(tm))

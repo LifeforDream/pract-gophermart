@@ -1,5 +1,15 @@
 package main
 
+//go:generate go tool swag init -g main.go -d .,../../internal/handler -o ../../docs/swagger --parseInternal
+
+// @title           Gophermart API
+// @version         1.0
+// @description     Loyalty points accrual/accumulation HTTP API.
+// @BasePath        /
+// @securityDefinitions.apikey  BearerAuth
+// @in                          header
+// @name                        Authorization
+
 import (
 	"context"
 	"log"
@@ -8,6 +18,7 @@ import (
 	"os/signal"
 	"time"
 
+	_ "github.com/LifeforDream/pract-gophermart/docs/swagger"
 	"github.com/LifeforDream/pract-gophermart/internal/accrualclient"
 	"github.com/LifeforDream/pract-gophermart/internal/auth"
 	"github.com/LifeforDream/pract-gophermart/internal/handler"
