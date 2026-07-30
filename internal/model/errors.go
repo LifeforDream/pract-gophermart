@@ -10,4 +10,5 @@ var (
 	ErrOrderAlreadyUploadedByAnotherUser = errors.New("order already uploaded by another user")
 	ErrOrderNotFound                     = errors.New("order not found")
 	ErrInsufficientFunds                 = errors.New("insufficient funds")
+	ErrInvalidWithdrawSum                = errors.New("withdraw sum must be positive")
 )

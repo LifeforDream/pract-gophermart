@@ -82,6 +82,29 @@ func TestBalanceHandler_Withdraw_InvalidOrderNumber(t *testing.T) {
 	assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
 }
 
+func TestBalanceHandler_Withdraw_NonPositiveSum(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"zero", `{"order":"2377225624","sum":0}`},
+		{"negative", `{"order":"2377225624","sum":-100}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
+			r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)
+
+			req := httptest.NewRequest(http.MethodPost, "/api/user/balance/withdraw", bytes.NewBufferString(tt.body))
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+
+			assert.Equal(t, http.StatusUnprocessableEntity, rec.Code)
+			assert.Equal(t, 1000.0, balances.Balance.Current, "balance must be unchanged")
+		})
+	}
+}
+
 func TestBalanceHandler_ListWithdrawals_Empty(t *testing.T) {
 	balances := &test_repository.FakeBalanceRepo{}
 	r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)

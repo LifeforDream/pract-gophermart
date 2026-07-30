@@ -22,6 +22,9 @@ func (s *BalanceService) GetBalance(ctx context.Context, userID int64) (model.Ba
 }
 
 func (s *BalanceService) Withdraw(ctx context.Context, userID int64, orderNumber string, sum float64) error {
+	if sum <= 0 {
+		return model.ErrInvalidWithdrawSum
+	}
 	if !ValidateLuhn(orderNumber) {
 		return model.ErrOrderNumberInvalid
 	}

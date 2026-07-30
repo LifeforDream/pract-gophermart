@@ -11,8 +11,8 @@ func Auth(tm *auth.TokenManager) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			header := r.Header.Get("Authorization")
-			token := strings.TrimPrefix(header, "Bearer")
-			if token == "" || token == header {
+			token, ok := strings.CutPrefix(header, "Bearer ")
+			if !ok || token == "" {
 				respondStatus(w, http.StatusUnauthorized)
 				return
 			}

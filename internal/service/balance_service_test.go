@@ -30,6 +30,26 @@ func TestBalanceService_Withdraw_InvalidOrderNumber(t *testing.T) {
 	assert.True(t, errors.Is(err, model.ErrOrderNumberInvalid))
 }
 
+func TestBalanceService_Withdraw_NonPositiveSum(t *testing.T) {
+	tests := []struct {
+		name string
+		sum  float64
+	}{
+		{"zero", 0},
+		{"negative", -100},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
+			svc := service.NewBalanceService(balances, &test_repository.FakeWithdrawalRepo{Balance: balances})
+
+			err := svc.Withdraw(context.Background(), 1, "2377225624", tt.sum)
+			require.True(t, errors.Is(err, model.ErrInvalidWithdrawSum))
+			assert.Equal(t, 1000.0, balances.Balance.Current, "balance must be unchanged")
+		})
+	}
+}
+
 func TestBalanceService_Withdraw_InsufficientFunds(t *testing.T) {
 	balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 50}}
 	svc := service.NewBalanceService(balances, &test_repository.FakeWithdrawalRepo{Balance: balances})

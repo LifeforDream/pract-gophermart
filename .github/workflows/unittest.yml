@@ -1,0 +1,39 @@
+name: run unit tests
+
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v6
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.26.x'
+      - name: Install dependencies
+        run: go get .
+      - name: Build
+        run: go build -v ./...
+      - name: Test with the Go CLI
+        run: go test ./... -coverprofile=unit.coverage.txt
+      - name: Integration Test with the Go CLI
+        run: go test -tags=integration ./... -coverprofile=integration.coverage.txt
+      - name: Upload unit coverage reports to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: unit.coverage.txt
+          flags: unittests
+      - name: Upload integration coverage reports to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: integration.coverage.txt
+          flags: integrationtests

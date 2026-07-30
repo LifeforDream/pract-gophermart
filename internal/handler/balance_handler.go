@@ -60,7 +60,7 @@ func (h *BalanceHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case err == nil:
 		respondStatus(w, http.StatusOK)
-	case errors.Is(err, model.ErrOrderNumberInvalid):
+	case errors.Is(err, model.ErrOrderNumberInvalid), errors.Is(err, model.ErrInvalidWithdrawSum):
 		respondStatus(w, http.StatusUnprocessableEntity)
 	case errors.Is(err, model.ErrInsufficientFunds):
 		respondStatus(w, http.StatusPaymentRequired)
