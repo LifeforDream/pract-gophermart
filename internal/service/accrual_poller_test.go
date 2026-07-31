@@ -13,56 +13,9 @@ import (
 
 	"github.com/LifeforDream/pract-gophermart/internal/accrualclient"
 	"github.com/LifeforDream/pract-gophermart/internal/model"
+	"github.com/LifeforDream/pract-gophermart/internal/repository/fakerepository"
 	"github.com/LifeforDream/pract-gophermart/internal/service"
 )
-
-type pollerFakeOrderRepo struct {
-	mu      sync.Mutex
-	pending map[string]model.Order
-	updated map[string]model.Order
-}
-
-func newPollerFakeOrderRepo() *pollerFakeOrderRepo {
-	return &pollerFakeOrderRepo{pending: map[string]model.Order{}, updated: map[string]model.Order{}}
-}
-
-func (f *pollerFakeOrderRepo) Create(ctx context.Context, userID int64, number string) (*model.Order, error) {
-	return nil, errors.New("not used")
-}
-func (f *pollerFakeOrderRepo) GetByNumber(ctx context.Context, number string) (*model.Order, error) {
-	return nil, errors.New("not used")
-}
-func (f *pollerFakeOrderRepo) ListByUser(ctx context.Context, userID int64) ([]model.Order, error) {
-	return nil, errors.New("not used")
-}
-func (f *pollerFakeOrderRepo) ListForAccrualUpdate(ctx context.Context, limit int) ([]model.Order, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	out := make([]model.Order, 0, len(f.pending))
-	for _, o := range f.pending {
-		out = append(out, o)
-	}
-	return out, nil
-}
-func (f *pollerFakeOrderRepo) UpdateStatus(ctx context.Context, number string, status model.OrderStatus, accrual *float64) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.updated[number] = model.Order{Number: number, Status: status, Accrual: accrual}
-	if status == model.OrderStatusProcessed || status == model.OrderStatusInvalid {
-		delete(f.pending, number)
-		return nil
-	}
-	o := f.pending[number]
-	o.Number = number
-	o.Status = status
-	f.pending[number] = o
-	return nil
-}
-func (f *pollerFakeOrderRepo) addPending(o model.Order) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.pending[o.Number] = o
-}
 
 type accrualClientFunc func(ctx context.Context, number string) (*accrualclient.OrderInfo, error)
 
@@ -72,8 +25,8 @@ func (f accrualClientFunc) GetOrder(ctx context.Context, number string) (*accrua
 
 func TestAccrualPoller_UpdatesProcessedOrder(t *testing.T) {
 	accrual := 500.0
-	repo := newPollerFakeOrderRepo()
-	repo.addPending(model.Order{Number: "12345678903", Status: model.OrderStatusNew})
+	repo := fakerepository.NewFakeOrderRepo()
+	repo.AddOrder(model.Order{Number: "12345678903", Status: model.OrderStatusNew})
 	client := accrualClientFunc(func(ctx context.Context, number string) (*accrualclient.OrderInfo, error) {
 		return &accrualclient.OrderInfo{Order: number, Status: "PROCESSED", Accrual: &accrual}, nil
 	})
@@ -84,18 +37,16 @@ func TestAccrualPoller_UpdatesProcessedOrder(t *testing.T) {
 	defer cancel()
 	poller.Run(ctx)
 
-	repo.mu.Lock()
-	defer repo.mu.Unlock()
-	updated, ok := repo.updated["12345678903"]
-	require.True(t, ok)
+	updated, err := repo.GetByNumber(context.Background(), "12345678903")
+	require.NoError(t, err)
 	assert.Equal(t, model.OrderStatusProcessed, updated.Status)
 	require.NotNil(t, updated.Accrual)
 	assert.Equal(t, 500.0, *updated.Accrual)
 }
 
 func TestAccrualPoller_ClaimsNewOrderAsProcessingBeforeCallingAccrual(t *testing.T) {
-	repo := newPollerFakeOrderRepo()
-	repo.addPending(model.Order{Number: "12345678903", Status: model.OrderStatusNew})
+	repo := fakerepository.NewFakeOrderRepo()
+	repo.AddOrder(model.Order{Number: "12345678903", Status: model.OrderStatusNew})
 
 	started := make(chan struct{})
 	release := make(chan struct{})
@@ -121,10 +72,8 @@ func TestAccrualPoller_ClaimsNewOrderAsProcessingBeforeCallingAccrual(t *testing
 		t.Fatal("worker never called the accrual client")
 	}
 
-	repo.mu.Lock()
-	claimed, ok := repo.updated["12345678903"]
-	repo.mu.Unlock()
-	require.True(t, ok, "order should have been claimed (written PROCESSING) before the accrual call")
+	claimed, err := repo.GetByNumber(context.Background(), "12345678903")
+	require.NoError(t, err, "order should have been claimed (written PROCESSING) before the accrual call")
 	assert.Equal(t, model.OrderStatusProcessing, claimed.Status)
 
 	close(release)
@@ -137,7 +86,7 @@ func TestAccrualPoller_ClaimsNewOrderAsProcessingBeforeCallingAccrual(t *testing
 }
 
 func TestAccrualPoller_StopsOnContextCancel(t *testing.T) {
-	repo := newPollerFakeOrderRepo()
+	repo := fakerepository.NewFakeOrderRepo()
 	client := accrualClientFunc(func(ctx context.Context, number string) (*accrualclient.OrderInfo, error) {
 		return nil, errors.New("not used — no orders are ever pending in this test")
 	})
@@ -160,10 +109,10 @@ func TestAccrualPoller_StopsOnContextCancel(t *testing.T) {
 
 func TestAccrualPoller_WorkerPoolProcessesOrdersConcurrently(t *testing.T) {
 	const workerCount = 3
-	repo := newPollerFakeOrderRepo()
-	repo.addPending(model.Order{Number: "1", Status: model.OrderStatusNew})
-	repo.addPending(model.Order{Number: "2", Status: model.OrderStatusNew})
-	repo.addPending(model.Order{Number: "3", Status: model.OrderStatusNew})
+	repo := fakerepository.NewFakeOrderRepo()
+	repo.AddOrder(model.Order{Number: "1", Status: model.OrderStatusNew})
+	repo.AddOrder(model.Order{Number: "2", Status: model.OrderStatusNew})
+	repo.AddOrder(model.Order{Number: "3", Status: model.OrderStatusNew})
 
 	started := make(chan string, workerCount)
 	release := make(chan struct{})
@@ -205,8 +154,8 @@ func TestAccrualPoller_WorkerPoolProcessesOrdersConcurrently(t *testing.T) {
 
 func TestAccrualPoller_DoesNotDoubleDispatchInFlightOrder(t *testing.T) {
 	const workerCount = 3
-	repo := newPollerFakeOrderRepo()
-	repo.addPending(model.Order{Number: "slow", Status: model.OrderStatusNew})
+	repo := fakerepository.NewFakeOrderRepo()
+	repo.AddOrder(model.Order{Number: "slow", Status: model.OrderStatusNew})
 
 	var mu sync.Mutex
 	calls := 0
@@ -245,8 +194,8 @@ func TestAccrualPoller_DoesNotDoubleDispatchInFlightOrder(t *testing.T) {
 func TestAccrualPoller_RateLimitPausesAllWorkers(t *testing.T) {
 	const workerCount = 2
 	const retryAfter = 150 * time.Millisecond
-	repo := newPollerFakeOrderRepo()
-	repo.addPending(model.Order{Number: "A", Status: model.OrderStatusNew})
+	repo := fakerepository.NewFakeOrderRepo()
+	repo.AddOrder(model.Order{Number: "A", Status: model.OrderStatusNew})
 
 	var mu sync.Mutex
 	var aRateLimitedAt, bCalledAt time.Time
@@ -271,7 +220,7 @@ func TestAccrualPoller_RateLimitPausesAllWorkers(t *testing.T) {
 
 	go func() {
 		time.Sleep(40 * time.Millisecond) // let A get rate-limited first
-		repo.addPending(model.Order{Number: "B", Status: model.OrderStatusNew})
+		repo.AddOrder(model.Order{Number: "B", Status: model.OrderStatusNew})
 	}()
 
 	poller.Run(ctx)

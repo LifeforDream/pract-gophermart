@@ -36,9 +36,8 @@ type balanceResponse struct {
 // @Security     BearerAuth
 // @Router       /api/user/balance [get]
 func (h *BalanceHandler) GetBalance(w http.ResponseWriter, r *http.Request) {
-	userID, ok := UserIDFromContext(r.Context())
+	userID, ok := requireUserID(w, r)
 	if !ok {
-		respondStatus(w, http.StatusUnauthorized)
 		return
 	}
 	balance, err := h.svc.GetBalance(r.Context(), userID)
@@ -74,9 +73,8 @@ type withdrawRequest struct {
 // @Security     BearerAuth
 // @Router       /api/user/balance/withdraw [post]
 func (h *BalanceHandler) Withdraw(w http.ResponseWriter, r *http.Request) {
-	userID, ok := UserIDFromContext(r.Context())
+	userID, ok := requireUserID(w, r)
 	if !ok {
-		respondStatus(w, http.StatusUnauthorized)
 		return
 	}
 	var req withdrawRequest
@@ -117,9 +115,8 @@ type withdrawalResponse struct {
 // @Security     BearerAuth
 // @Router       /api/user/withdrawals [get]
 func (h *BalanceHandler) ListWithdrawals(w http.ResponseWriter, r *http.Request) {
-	userID, ok := UserIDFromContext(r.Context())
+	userID, ok := requireUserID(w, r)
 	if !ok {
-		respondStatus(w, http.StatusUnauthorized)
 		return
 	}
 	withdrawals, err := h.svc.ListWithdrawals(r.Context(), userID)

@@ -34,7 +34,7 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	logger, err := logging.Initialize("info")
+	logger, err := logging.Initialize(serverOptions.LogLevel)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -42,10 +42,10 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 
-	if err := postgres.Migrate(serverOptions.DatabaseDsn); err != nil {
+	if err := postgres.Migrate(serverOptions.DatabaseDSN); err != nil {
 		logger.Fatal("migrate", zap.Error(err))
 	}
-	pool, err := postgres.NewPool(ctx, serverOptions.DatabaseDsn)
+	pool, err := postgres.NewPool(ctx, serverOptions.DatabaseDSN)
 	if err != nil {
 		logger.Fatal("connect to db", zap.Error(err))
 	}
@@ -88,7 +88,7 @@ func main() {
 		}
 	}()
 
-	accrualHTTPClient := accrualclient.New(serverOptions.AccrualServiceAddr)
+	accrualHTTPClient := accrualclient.New(serverOptions.AccrualServiceAddr, logger)
 	poller := service.NewAccrualPoller(orderRepo, accrualHTTPClient, logger, serverOptions.AccrualPollInterval, serverOptions.AccrualBatchSize, serverOptions.PollerWorkerCount)
 
 	pollerCtx, stopPoller := context.WithCancel(context.Background())

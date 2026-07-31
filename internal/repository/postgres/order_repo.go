@@ -2,13 +2,9 @@ package postgres
 
 import (
 	"context"
-	"errors"
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
 	"github.com/LifeforDream/pract-gophermart/internal/repository"
-	"github.com/jackc/pgerrcode"
-	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -28,11 +24,7 @@ func (r *OrderRepository) Create(ctx context.Context, userID int64, number strin
 		number, userID, model.OrderStatusNew,
 	).Scan(&o.Number, &o.UserID, &o.Status, &o.Accrual, &o.UploadedAt)
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == pgerrcode.UniqueViolation {
-			return nil, repository.ErrOrderNumberTaken
-		}
-		return nil, err
+		return nil, mapUniqueViolation(err, repository.ErrOrderNumberTaken)
 	}
 	return &o, nil
 }
@@ -44,10 +36,7 @@ func (r *OrderRepository) GetByNumber(ctx context.Context, number string) (*mode
 		number,
 	).Scan(&o.Number, &o.UserID, &o.Status, &o.Accrual, &o.UploadedAt)
 	if err != nil {
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil, repository.ErrNotFound
-		}
-		return nil, err
+		return nil, mapNoRows(err)
 	}
 	return &o, nil
 }

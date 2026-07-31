@@ -13,11 +13,11 @@ import (
 
 	"github.com/LifeforDream/pract-gophermart/internal/handler"
 	"github.com/LifeforDream/pract-gophermart/internal/model"
-	"github.com/LifeforDream/pract-gophermart/internal/repository/test_repository"
+	"github.com/LifeforDream/pract-gophermart/internal/repository/fakerepository"
 	"github.com/LifeforDream/pract-gophermart/internal/service"
 )
 
-func newBalanceTestRouter(balances *test_repository.FakeBalanceRepo, withdrawals *test_repository.FakeWithdrawalRepo, userID int64) chi.Router {
+func newBalanceTestRouter(balances *fakerepository.FakeBalanceRepo, withdrawals *fakerepository.FakeWithdrawalRepo, userID int64) chi.Router {
 	svc := service.NewBalanceService(balances, withdrawals)
 	h := handler.NewBalanceHandler(svc)
 
@@ -35,8 +35,8 @@ func newBalanceTestRouter(balances *test_repository.FakeBalanceRepo, withdrawals
 }
 
 func TestBalanceHandler_GetBalance(t *testing.T) {
-	balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 500.5, Withdrawn: 42}}
-	r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)
+	balances := &fakerepository.FakeBalanceRepo{Balance: model.Balance{Current: 500.5, Withdrawn: 42}}
+	r := newBalanceTestRouter(balances, &fakerepository.FakeWithdrawalRepo{Balance: balances}, 1)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/user/balance", nil)
 	rec := httptest.NewRecorder()
@@ -47,8 +47,8 @@ func TestBalanceHandler_GetBalance(t *testing.T) {
 }
 
 func TestBalanceHandler_Withdraw_Success(t *testing.T) {
-	balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
-	r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)
+	balances := &fakerepository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
+	r := newBalanceTestRouter(balances, &fakerepository.FakeWithdrawalRepo{Balance: balances}, 1)
 
 	body := bytes.NewBufferString(`{"order":"2377225624","sum":751}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/user/balance/withdraw", body)
@@ -59,8 +59,8 @@ func TestBalanceHandler_Withdraw_Success(t *testing.T) {
 }
 
 func TestBalanceHandler_Withdraw_InsufficientFunds(t *testing.T) {
-	balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 10}}
-	r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)
+	balances := &fakerepository.FakeBalanceRepo{Balance: model.Balance{Current: 10}}
+	r := newBalanceTestRouter(balances, &fakerepository.FakeWithdrawalRepo{Balance: balances}, 1)
 
 	body := bytes.NewBufferString(`{"order":"2377225624","sum":751}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/user/balance/withdraw", body)
@@ -71,8 +71,8 @@ func TestBalanceHandler_Withdraw_InsufficientFunds(t *testing.T) {
 }
 
 func TestBalanceHandler_Withdraw_InvalidOrderNumber(t *testing.T) {
-	balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
-	r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)
+	balances := &fakerepository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
+	r := newBalanceTestRouter(balances, &fakerepository.FakeWithdrawalRepo{Balance: balances}, 1)
 
 	body := bytes.NewBufferString(`{"order":"12345678901","sum":100}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/user/balance/withdraw", body)
@@ -92,8 +92,8 @@ func TestBalanceHandler_Withdraw_NonPositiveSum(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			balances := &test_repository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
-			r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)
+			balances := &fakerepository.FakeBalanceRepo{Balance: model.Balance{Current: 1000}}
+			r := newBalanceTestRouter(balances, &fakerepository.FakeWithdrawalRepo{Balance: balances}, 1)
 
 			req := httptest.NewRequest(http.MethodPost, "/api/user/balance/withdraw", bytes.NewBufferString(tt.body))
 			rec := httptest.NewRecorder()
@@ -106,8 +106,8 @@ func TestBalanceHandler_Withdraw_NonPositiveSum(t *testing.T) {
 }
 
 func TestBalanceHandler_ListWithdrawals_Empty(t *testing.T) {
-	balances := &test_repository.FakeBalanceRepo{}
-	r := newBalanceTestRouter(balances, &test_repository.FakeWithdrawalRepo{Balance: balances}, 1)
+	balances := &fakerepository.FakeBalanceRepo{}
+	r := newBalanceTestRouter(balances, &fakerepository.FakeWithdrawalRepo{Balance: balances}, 1)
 
 	req := httptest.NewRequest(http.MethodGet, "/api/user/withdrawals", nil)
 	rec := httptest.NewRecorder()

@@ -18,9 +18,7 @@ func NewBalanceRepository(pool *pgxpool.Pool) *BalanceRepository {
 func (r *BalanceRepository) GetBalance(ctx context.Context, userID int64) (model.Balance, error) {
 	var b model.Balance
 	err := r.pool.QueryRow(ctx,
-		`select
-	coalesce((select SUM(accrual) FROM orders where user_id = $1 and status = 'PROCESSED'), 0) - coalesce((select SUM(sum) from withdrawals where user_id = $1), 0) as current,
-	coalesce((select SUM(sum) FROM withdrawals where user_id = $1), 0) as withdrawn`,
+		`SELECT current, withdrawn FROM user_balance($1)`,
 		userID).Scan(&b.Current, &b.Withdrawn)
 	if err != nil {
 		return model.Balance{}, err

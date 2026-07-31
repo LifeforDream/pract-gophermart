@@ -30,7 +30,7 @@ func (r *WithdrawalRepository) Withdraw(ctx context.Context, userID int64, order
 	}
 	var current float64
 	err = tx.QueryRow(ctx,
-		`select coalesce((select SUM(accrual) FROM orders where user_id = $1 and status = 'PROCESSED'), 0) - coalesce((select SUM(sum) from withdrawals where user_id = $1), 0)`,
+		`SELECT current FROM user_balance($1)`,
 		userID).Scan(&current)
 	if err != nil {
 		return err

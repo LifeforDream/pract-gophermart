@@ -13,12 +13,12 @@ func TestParseOptions_Defaults(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "localhost:8080", opts.RunAddr)
-	assert.Equal(t, "", opts.DatabaseDsn)
+	assert.Equal(t, "", opts.DatabaseDSN)
 	assert.Equal(t, "", opts.AccrualServiceAddr)
 	assert.Equal(t, 20, opts.AccrualBatchSize)
 	assert.Equal(t, 2*time.Second, opts.AccrualPollInterval)
 	assert.Equal(t, 5, opts.PollerWorkerCount)
-	assert.Equal(t, "secret", opts.JwtSecret)
+	assert.Equal(t, "", opts.JwtSecret)
 	assert.Equal(t, 3*time.Hour, opts.JwtTtl)
 }
 
@@ -36,7 +36,7 @@ func TestParseOptions_CLIFlagsOverrideDefaults(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "0.0.0.0:9090", opts.RunAddr)
-	assert.Equal(t, "postgres://cli", opts.DatabaseDsn)
+	assert.Equal(t, "postgres://cli", opts.DatabaseDSN)
 	assert.Equal(t, "http://accrual.cli", opts.AccrualServiceAddr)
 	assert.Equal(t, 50, opts.AccrualBatchSize)
 	assert.Equal(t, 10*time.Second, opts.AccrualPollInterval)
@@ -58,6 +58,6 @@ func TestParseOptions_EnvVarsOverrideCLIFlags(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.Equal(t, "0.0.0.0:7000", opts.RunAddr, "env var must win over CLI flag")
-	assert.Equal(t, "postgres://env", opts.DatabaseDsn, "env var must win over CLI flag")
+	assert.Equal(t, "postgres://env", opts.DatabaseDSN, "env var must win over CLI flag")
 	assert.Equal(t, "http://accrual.env", opts.AccrualServiceAddr, "env var must win over CLI flag")
 }

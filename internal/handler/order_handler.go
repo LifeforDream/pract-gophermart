@@ -37,9 +37,8 @@ func NewOrderHandler(svc *service.OrderService) *OrderHandler {
 // @Security     BearerAuth
 // @Router       /api/user/orders [post]
 func (h *OrderHandler) Submit(w http.ResponseWriter, r *http.Request) {
-	userID, ok := UserIDFromContext(r.Context())
+	userID, ok := requireUserID(w, r)
 	if !ok {
-		respondStatus(w, http.StatusUnauthorized)
 		return
 	}
 	body, err := io.ReadAll(r.Body)
@@ -84,9 +83,8 @@ type orderResponse struct {
 // @Security     BearerAuth
 // @Router       /api/user/orders [get]
 func (h *OrderHandler) List(w http.ResponseWriter, r *http.Request) {
-	userID, ok := UserIDFromContext(r.Context())
+	userID, ok := requireUserID(w, r)
 	if !ok {
-		respondStatus(w, http.StatusUnauthorized)
 		return
 	}
 	orders, err := h.svc.ListOrders(r.Context(), userID)

@@ -1,4 +1,4 @@
-[![codecov](https://codecov.io/gh/LifeforDream/pract-gophermart/graph/badge.svg)](https://codecov.io/gh/LifeforDream/pract-gophermart)
+[![codecov](https://codecov.io/github/LifeforDream/pract-gophermart/graph/badge.svg?token=QTO4KC39YB)](https://codecov.io/github/LifeforDream/pract-gophermart)
 
 # go-musthave-diploma-tpl
 

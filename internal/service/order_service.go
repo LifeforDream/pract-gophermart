@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
 	"github.com/LifeforDream/pract-gophermart/internal/repository"
@@ -25,7 +26,7 @@ func (s *OrderService) SubmitOrder(ctx context.Context, userID int64, number str
 		if errors.Is(err, repository.ErrOrderNumberTaken) {
 			order, err := s.orders.GetByNumber(ctx, number)
 			if err != nil {
-				return err
+				return fmt.Errorf("get order by number: %w", err)
 			}
 			if order.UserID == userID {
 				return model.ErrOrderAlreadyUploadedBySelf

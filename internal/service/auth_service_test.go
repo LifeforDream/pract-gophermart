@@ -11,40 +11,13 @@ import (
 
 	"github.com/LifeforDream/pract-gophermart/internal/auth"
 	"github.com/LifeforDream/pract-gophermart/internal/model"
-	"github.com/LifeforDream/pract-gophermart/internal/repository"
+	"github.com/LifeforDream/pract-gophermart/internal/repository/fakerepository"
 	"github.com/LifeforDream/pract-gophermart/internal/service"
 )
 
-type fakeUserRepo struct {
-	byLogin map[string]*model.User
-	nextID  int64
-}
-
-func newFakeUserRepo() *fakeUserRepo {
-	return &fakeUserRepo{byLogin: map[string]*model.User{}}
-}
-
-func (f *fakeUserRepo) Create(ctx context.Context, login, passwordHash string) (*model.User, error) {
-	if _, ok := f.byLogin[login]; ok {
-		return nil, repository.ErrLoginTaken
-	}
-	f.nextID++
-	u := &model.User{ID: f.nextID, Login: login, PasswordHash: passwordHash}
-	f.byLogin[login] = u
-	return u, nil
-}
-
-func (f *fakeUserRepo) GetByLogin(ctx context.Context, login string) (*model.User, error) {
-	u, ok := f.byLogin[login]
-	if !ok {
-		return nil, repository.ErrNotFound
-	}
-	return u, nil
-}
-
 func newTestAuthService() *service.AuthService {
 	tm := auth.NewTokenManager("test-secret", time.Hour)
-	return service.NewAuthService(newFakeUserRepo(), tm)
+	return service.NewAuthService(fakerepository.NewFakeUserRepo(), tm)
 }
 
 func TestAuthService_RegisterAndLogin(t *testing.T) {

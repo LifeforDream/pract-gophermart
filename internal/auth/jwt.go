@@ -27,10 +27,13 @@ type claims struct {
 }
 
 func (tm *TokenManager) Generate(userID int64) (string, error) {
+	now := time.Now()
 	c := claims{
 		UserID: userID,
 		RegisteredClaims: jwt.RegisteredClaims{
-			ExpiresAt: jwt.NewNumericDate(time.Now().Add(tm.ttl)),
+			IssuedAt:  jwt.NewNumericDate(now),
+			NotBefore: jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(tm.ttl)),
 		},
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, c)
