@@ -2,6 +2,7 @@ package handler_test
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -25,7 +26,7 @@ func withFixedUser(userID int64) func(http.Handler) http.Handler {
 
 func newOrderTestRouter(repo *fakerepository.FakeOrderRepo, userID int64) http.Handler {
 	svc := service.NewOrderService(repo)
-	h := handler.NewOrderHandler(svc)
+	h := handler.NewOrderHandler(svc, slog.New(slog.DiscardHandler))
 	fixUser := withFixedUser(userID)
 
 	mux := http.NewServeMux()

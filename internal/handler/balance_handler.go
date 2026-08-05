@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -11,11 +12,12 @@ import (
 )
 
 type BalanceHandler struct {
-	svc *service.BalanceService
+	svc    *service.BalanceService
+	logger *slog.Logger
 }
 
-func NewBalanceHandler(svc *service.BalanceService) *BalanceHandler {
-	return &BalanceHandler{svc: svc}
+func NewBalanceHandler(svc *service.BalanceService, logger *slog.Logger) *BalanceHandler {
+	return &BalanceHandler{svc: svc, logger: logger}
 }
 
 type balanceResponse struct {
@@ -48,7 +50,8 @@ func (h *BalanceHandler) GetBalance(w http.ResponseWriter, r *http.Request) {
 	respondJSON(w, http.StatusOK, balanceResponse{
 		Current:   balance.Current,
 		Withdrawn: balance.Withdrawn,
-	})
+	}, h.logger,
+	)
 }
 
 type withdrawRequest struct {
@@ -137,5 +140,5 @@ func (h *BalanceHandler) ListWithdrawals(w http.ResponseWriter, r *http.Request)
 				ProcessedAt: wd.ProcessedAt.Format(time.RFC3339),
 			})
 	}
-	respondJSON(w, http.StatusOK, resp)
+	respondJSON(w, http.StatusOK, resp, h.logger)
 }

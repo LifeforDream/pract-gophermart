@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
 	"github.com/LifeforDream/pract-gophermart/internal/service"
@@ -28,6 +29,10 @@ func decodeCredentials(r *http.Request) (login, password string, ok bool) {
 		return "", "", false
 	}
 	if req.Login == "" || req.Password == "" {
+		return "", "", false
+	}
+	ok, err := regexp.Match(`^\w{2,19}$`, []byte(req.Login))
+	if !ok || err != nil {
 		return "", "", false
 	}
 	return req.Login, req.Password, true

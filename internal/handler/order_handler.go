@@ -3,6 +3,7 @@ package handler
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -11,11 +12,12 @@ import (
 )
 
 type OrderHandler struct {
-	svc *service.OrderService
+	svc    *service.OrderService
+	logger *slog.Logger
 }
 
-func NewOrderHandler(svc *service.OrderService) *OrderHandler {
-	return &OrderHandler{svc: svc}
+func NewOrderHandler(svc *service.OrderService, logger *slog.Logger) *OrderHandler {
+	return &OrderHandler{svc: svc, logger: logger}
 }
 
 // Submit handles POST /api/user/orders: uploads an order number, validated
@@ -105,5 +107,5 @@ func (h *OrderHandler) List(w http.ResponseWriter, r *http.Request) {
 			UploadedAt: o.UploadedAt.Format(time.RFC3339),
 		})
 	}
-	respondJSON(w, http.StatusOK, resp)
+	respondJSON(w, http.StatusOK, resp, h.logger)
 }

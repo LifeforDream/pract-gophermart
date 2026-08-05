@@ -66,12 +66,12 @@ func main() {
 
 	orderRepo := postgres.NewOrderRepository(pool)
 	orderSvc := service.NewOrderService(orderRepo)
-	orderHandler := handler.NewOrderHandler(orderSvc)
+	orderHandler := handler.NewOrderHandler(orderSvc, logger)
 
 	balanceRepo := postgres.NewBalanceRepository(pool)
 	withdrawalsRepo := postgres.NewWithdrawalRepository(pool)
 	balanceSvc := service.NewBalanceService(balanceRepo, withdrawalsRepo)
-	balanceHandler := handler.NewBalanceHandler(balanceSvc)
+	balanceHandler := handler.NewBalanceHandler(balanceSvc, logger)
 
 	r := router.NewRouter(router.Handlers{
 		Auth:    authHandler,

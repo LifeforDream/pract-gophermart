@@ -3,6 +3,7 @@ package handler_test
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -18,7 +19,7 @@ import (
 
 func newBalanceTestRouter(balances *fakerepository.FakeBalanceRepo, withdrawals *fakerepository.FakeWithdrawalRepo, userID int64) http.Handler {
 	svc := service.NewBalanceService(balances, withdrawals)
-	h := handler.NewBalanceHandler(svc)
+	h := handler.NewBalanceHandler(svc, slog.New(slog.DiscardHandler))
 
 	fixUser := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
