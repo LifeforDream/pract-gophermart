@@ -1,19 +1,16 @@
 package logging
 
 import (
-	"go.uber.org/zap"
+	"fmt"
+	"log/slog"
+	"os"
 )
 
-func Initialize(level string) (*zap.Logger, error) {
-	lvl, err := zap.ParseAtomicLevel(level)
-	if err != nil {
-		return nil, err
+func Initialize(level string) (*slog.Logger, error) {
+	var lvl slog.Level
+	if err := lvl.UnmarshalText([]byte(level)); err != nil {
+		return nil, fmt.Errorf("parse log level: %w", err)
 	}
-	cfg := zap.NewProductionConfig()
-	cfg.Level = lvl
-	zl, err := cfg.Build()
-	if err != nil {
-		return nil, err
-	}
-	return zl, nil
+	handler := slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: lvl})
+	return slog.New(handler), nil
 }

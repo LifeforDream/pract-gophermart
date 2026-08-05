@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -17,15 +16,15 @@ import (
 	"github.com/LifeforDream/pract-gophermart/internal/service"
 )
 
-func newTestRouter() chi.Router {
+func newTestRouter() http.Handler {
 	tm := auth.NewTokenManager("test-secret", time.Hour)
 	authSvc := service.NewAuthService(fakerepository.NewFakeUserRepo(), tm)
 	authHandler := handler.NewAuthHandler(authSvc)
 
-	r := chi.NewRouter()
-	r.Post("/api/user/register", authHandler.Register)
-	r.Post("/api/user/login", authHandler.Login)
-	return r
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST /api/user/register", authHandler.Register)
+	mux.HandleFunc("POST /api/user/login", authHandler.Login)
+	return mux
 }
 
 func TestAuthHandler_RegisterThenLogin(t *testing.T) {

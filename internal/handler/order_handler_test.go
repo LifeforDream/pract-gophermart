@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -24,14 +23,15 @@ func withFixedUser(userID int64) func(http.Handler) http.Handler {
 	}
 }
 
-func newOrderTestRouter(repo *fakerepository.FakeOrderRepo, userID int64) chi.Router {
+func newOrderTestRouter(repo *fakerepository.FakeOrderRepo, userID int64) http.Handler {
 	svc := service.NewOrderService(repo)
 	h := handler.NewOrderHandler(svc)
+	fixUser := withFixedUser(userID)
 
-	r := chi.NewRouter()
-	r.With(withFixedUser(userID)).Post("/api/user/orders", h.Submit)
-	r.With(withFixedUser(userID)).Get("/api/user/orders", h.List)
-	return r
+	mux := http.NewServeMux()
+	mux.Handle("POST /api/user/orders", fixUser(http.HandlerFunc(h.Submit)))
+	mux.Handle("GET /api/user/orders", fixUser(http.HandlerFunc(h.List)))
+	return mux
 }
 
 func TestOrderHandler_SubmitNewOrder(t *testing.T) {

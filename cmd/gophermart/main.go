@@ -12,6 +12,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -26,7 +27,7 @@ import (
 	"github.com/LifeforDream/pract-gophermart/internal/repository/postgres"
 	"github.com/LifeforDream/pract-gophermart/internal/router"
 	"github.com/LifeforDream/pract-gophermart/internal/service"
-	"go.uber.org/zap"
+	"golang.org/x/sync/errgroup"
 )
 
 func main() {
@@ -43,16 +44,19 @@ func main() {
 	defer stop()
 
 	if err := postgres.Migrate(serverOptions.DatabaseDSN); err != nil {
-		logger.Fatal("migrate", zap.Error(err))
+		logger.Error("migrate", "error", err)
+		os.Exit(1)
 	}
 	pool, err := postgres.NewPool(ctx, serverOptions.DatabaseDSN)
 	if err != nil {
-		logger.Fatal("connect to db", zap.Error(err))
+		logger.Error("connect to db", "error", err)
+		os.Exit(1)
 	}
 	defer pool.Close()
 
 	if serverOptions.JwtSecret == "" {
-		logger.Fatal("empty jwt secret")
+		logger.Error("empty jwt secret")
+		os.Exit(1)
 	}
 
 	tm := auth.NewTokenManager(serverOptions.JwtSecret, serverOptions.JwtTtl)
@@ -80,38 +84,45 @@ func main() {
 		Handler: r,
 	}
 
-	serverErr := make(chan error, 1)
-	go func() {
-		logger.Info("Running server", zap.String("address", serverOptions.RunAddr))
-		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
-			serverErr <- err
-		}
-	}()
-
 	accrualHTTPClient := accrualclient.New(serverOptions.AccrualServiceAddr, logger)
-	poller := service.NewAccrualPoller(orderRepo, accrualHTTPClient, logger, serverOptions.AccrualPollInterval, serverOptions.AccrualBatchSize, serverOptions.PollerWorkerCount)
-
-	pollerCtx, stopPoller := context.WithCancel(context.Background())
-	pollerDone := make(chan struct{})
-	go func() {
-		poller.Run(pollerCtx)
-		close(pollerDone)
-	}()
-
-	select {
-	case <-ctx.Done():
-		logger.Info("shutdown signal received")
-	case err := <-serverErr:
-		logger.Error("server error", zap.Error(err))
+	poller, err := service.NewAccrualPoller(orderRepo, accrualHTTPClient,
+		service.WithLogger(logger),
+		service.WithInterval(serverOptions.AccrualPollInterval),
+		service.WithBatchSize(serverOptions.AccrualBatchSize),
+		service.WithWorkerCount(serverOptions.PollerWorkerCount),
+	)
+	if err != nil {
+		logger.Error("error in poller init", "error", err)
+		os.Exit(1)
 	}
 
-	// after SIGINT we give server 5 seconds to cleanup
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	err = srv.Shutdown(shutdownCtx)
-	stopPoller()
-	<-pollerDone
-	if err != nil {
-		logger.Fatal("Failed to gracefully shutdown the server", zap.Error(err))
+	g, gctx := errgroup.WithContext(ctx)
+
+	// run server
+	g.Go(func() error {
+		logger.Info("Running server", "address", serverOptions.RunAddr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			return err
+		}
+		return nil
+	})
+
+	// run poller
+	g.Go(func() error {
+		poller.Run(gctx)
+		return nil
+	})
+
+	// catch either poller or server stopping
+	g.Go(func() error {
+		<-gctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		return srv.Shutdown(shutdownCtx)
+	})
+
+	if err := g.Wait(); err != nil {
+		logger.Error("shutdown", "error", err)
+		os.Exit(1)
 	}
 }

@@ -5,6 +5,7 @@ import (
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
 	"github.com/LifeforDream/pract-gophermart/internal/repository"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -48,21 +49,11 @@ func (r *WithdrawalRepository) Withdraw(ctx context.Context, userID int64, order
 }
 func (r *WithdrawalRepository) ListByUser(ctx context.Context, userID int64) ([]model.Withdrawal, error) {
 	rows, err := r.pool.Query(ctx,
-		`SELECT user_id, order_number, sum, processed_at FROM withdrawals
+		`SELECT id, user_id, order_number, sum, processed_at FROM withdrawals
 	WHERE user_id = $1 ORDER BY processed_at DESC`,
 		userID)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	var result []model.Withdrawal
-	for rows.Next() {
-		var w model.Withdrawal
-		if err := rows.Scan(&w.UserID, &w.OrderNumber, &w.Sum, &w.ProcessedAt); err != nil {
-			return nil, err
-		}
-		result = append(result, w)
-	}
-	return result, rows.Err()
+	return pgx.CollectRows(rows, pgx.RowToStructByName[model.Withdrawal])
 }

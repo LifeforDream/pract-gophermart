@@ -3,14 +3,33 @@ package service
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"sync"
 	"time"
 
 	"github.com/LifeforDream/pract-gophermart/internal/accrualclient"
 	"github.com/LifeforDream/pract-gophermart/internal/model"
+	"github.com/LifeforDream/pract-gophermart/internal/option"
 	"github.com/LifeforDream/pract-gophermart/internal/repository"
-	"go.uber.org/zap"
 )
+
+type PollerOption = option.Func[AccrualPoller]
+
+func WithLogger(logger *slog.Logger) PollerOption {
+	return func(p *AccrualPoller) { p.logger = logger }
+}
+
+func WithInterval(interval time.Duration) PollerOption {
+	return func(p *AccrualPoller) { p.interval = interval }
+}
+
+func WithBatchSize(batchSize int) PollerOption {
+	return func(p *AccrualPoller) { p.batchSize = batchSize }
+}
+
+func WithWorkerCount(workerCount int) PollerOption {
+	return func(p *AccrualPoller) { p.workerCount = workerCount }
+}
 
 type AccrualClient interface {
 	GetOrder(ctx context.Context, number string) (*accrualclient.OrderInfo, error)
@@ -47,7 +66,7 @@ func (r *rateLimiter) wait(ctx context.Context) error {
 type AccrualPoller struct {
 	orders      repository.OrderRepository
 	client      AccrualClient
-	logger      *zap.Logger
+	logger      *slog.Logger
 	interval    time.Duration
 	batchSize   int
 	workerCount int
@@ -57,17 +76,28 @@ type AccrualPoller struct {
 	dispatched   map[string]struct{}
 }
 
-func NewAccrualPoller(orders repository.OrderRepository, client AccrualClient, logger *zap.Logger, interval time.Duration, batchSize, workerCount int) *AccrualPoller {
-	return &AccrualPoller{
+func NewAccrualPoller(orders repository.OrderRepository, client AccrualClient, opts ...PollerOption) (*AccrualPoller, error) {
+	p := &AccrualPoller{
 		orders:      orders,
 		client:      client,
-		logger:      logger,
-		interval:    interval,
-		batchSize:   batchSize,
-		workerCount: workerCount,
+		logger:      slog.New(slog.DiscardHandler),
+		interval:    2 * time.Second,
+		batchSize:   20,
+		workerCount: 5,
 		limiter:     &rateLimiter{},
 		dispatched:  map[string]struct{}{},
 	}
+	option.Apply(p, opts...)
+	if p.batchSize <= 0 {
+		return nil, errors.New("invalid batch size for accrual poller, should be positive")
+	}
+	if p.interval <= 0 {
+		return nil, errors.New("invalid interval for accrual poller, should be positive")
+	}
+	if p.workerCount <= 0 {
+		return nil, errors.New("invalid worker count for accrual poller, should be positive")
+	}
+	return p, nil
 }
 
 func (p *AccrualPoller) Run(ctx context.Context) {
@@ -98,7 +128,7 @@ func (p *AccrualPoller) Run(ctx context.Context) {
 func (p *AccrualPoller) dispatch(ctx context.Context, jobs chan<- model.Order) {
 	pending, err := p.orders.ListForAccrualUpdate(ctx, p.batchSize)
 	if err != nil {
-		p.logger.Error("list pending orders", zap.Error(err))
+		p.logger.Error("list pending orders", "error", err)
 		return
 	}
 	p.dispatchedMu.Lock()
@@ -114,7 +144,7 @@ func (p *AccrualPoller) dispatch(ctx context.Context, jobs chan<- model.Order) {
 	for _, order := range toSend {
 		if order.Status == model.OrderStatusNew {
 			if err := p.orders.UpdateStatus(ctx, order.Number, model.OrderStatusProcessing, nil); err != nil {
-				p.logger.Error("claim order", zap.String("order", order.Number), zap.Error(err))
+				p.logger.Error("claim order", "order", order.Number, "error", err)
 				p.release(order.Number)
 				continue
 			}
@@ -158,7 +188,7 @@ func (p *AccrualPoller) processOrder(ctx context.Context, order model.Order) {
 	if err != nil {
 		var rateLimitErr accrualclient.RateLimitError
 		if errors.As(err, &rateLimitErr) {
-			p.logger.Warn("accrual rate limited", zap.String("order", order.Number), zap.Duration("retry_after", rateLimitErr.RetryAfter))
+			p.logger.Warn("accrual rate limited", "order", order.Number, "retry_after", rateLimitErr.RetryAfter)
 			p.limiter.pause(rateLimitErr.RetryAfter)
 			return
 		}
@@ -166,17 +196,21 @@ func (p *AccrualPoller) processOrder(ctx context.Context, order model.Order) {
 			// order not YET in accrual service, try later
 			return
 		}
-		p.logger.Error("get order from accrual service", zap.String("order", order.Number), zap.Error(err))
+		p.logger.Error("get order from accrual service", "order", order.Number, "error", err)
 		return
 	}
-	status := mapAccrualStatus(info.Status)
-	if status == "" {
-		// not resolved yet, keep status in "PROCESSING"
-		return
+	if info.Status.IsTerminal() {
+		status := mapAccrualStatus(info.Status)
+		if status == "" {
+			// should not happen normally
+			// not resolved yet, keep status in "PROCESSING"
+			return
+		}
+		if err := p.orders.UpdateStatus(ctx, order.Number, status, info.Accrual); err != nil {
+			p.logger.Error("update order status", "order", order.Number, "error", err)
+		}
 	}
-	if err := p.orders.UpdateStatus(ctx, order.Number, status, info.Accrual); err != nil {
-		p.logger.Error("update order status", zap.String("order", order.Number), zap.Error(err))
-	}
+
 }
 
 // mapAccrualStatus only maps terminal statuses

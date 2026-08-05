@@ -7,7 +7,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -17,7 +16,7 @@ import (
 	"github.com/LifeforDream/pract-gophermart/internal/service"
 )
 
-func newBalanceTestRouter(balances *fakerepository.FakeBalanceRepo, withdrawals *fakerepository.FakeWithdrawalRepo, userID int64) chi.Router {
+func newBalanceTestRouter(balances *fakerepository.FakeBalanceRepo, withdrawals *fakerepository.FakeWithdrawalRepo, userID int64) http.Handler {
 	svc := service.NewBalanceService(balances, withdrawals)
 	h := handler.NewBalanceHandler(svc)
 
@@ -27,11 +26,11 @@ func newBalanceTestRouter(balances *fakerepository.FakeBalanceRepo, withdrawals 
 		})
 	}
 
-	r := chi.NewRouter()
-	r.With(fixUser).Get("/api/user/balance", h.GetBalance)
-	r.With(fixUser).Post("/api/user/balance/withdraw", h.Withdraw)
-	r.With(fixUser).Get("/api/user/withdrawals", h.ListWithdrawals)
-	return r
+	mux := http.NewServeMux()
+	mux.Handle("GET /api/user/balance", fixUser(http.HandlerFunc(h.GetBalance)))
+	mux.Handle("POST /api/user/balance/withdraw", fixUser(http.HandlerFunc(h.Withdraw)))
+	mux.Handle("GET /api/user/withdrawals", fixUser(http.HandlerFunc(h.ListWithdrawals)))
+	return mux
 }
 
 func TestBalanceHandler_GetBalance(t *testing.T) {

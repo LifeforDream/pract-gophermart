@@ -3,6 +3,7 @@ package accrualclient_test
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -10,7 +11,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/zap"
 
 	"github.com/LifeforDream/pract-gophermart/internal/accrualclient"
 )
@@ -23,7 +23,7 @@ func TestClient_GetOrder_Processed(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := accrualclient.New(srv.URL, zap.NewNop())
+	client := accrualclient.New(srv.URL, slog.New(slog.DiscardHandler))
 	info, err := client.GetOrder(context.Background(), "12345678903")
 	require.NoError(t, err)
 	require.NotNil(t, info)
@@ -38,7 +38,7 @@ func TestClient_GetOrder_NotRegistered(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := accrualclient.New(srv.URL, zap.NewNop())
+	client := accrualclient.New(srv.URL, slog.New(slog.DiscardHandler))
 	_, err := client.GetOrder(context.Background(), "00000000000")
 	assert.ErrorIs(t, err, accrualclient.ErrOrderNotRegistered)
 }
@@ -50,7 +50,7 @@ func TestClient_GetOrder_RateLimited(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	client := accrualclient.New(srv.URL, zap.NewNop())
+	client := accrualclient.New(srv.URL, slog.New(slog.DiscardHandler))
 	_, err := client.GetOrder(context.Background(), "12345678903")
 
 	var rateLimitErr accrualclient.RateLimitError
@@ -76,7 +76,7 @@ func TestClient_GetOrder_RateLimited_MalformedRetryAfter(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			client := accrualclient.New(srv.URL, zap.NewNop())
+			client := accrualclient.New(srv.URL, slog.New(slog.DiscardHandler))
 			_, err := client.GetOrder(context.Background(), "12345678903")
 
 			var rateLimitErr accrualclient.RateLimitError

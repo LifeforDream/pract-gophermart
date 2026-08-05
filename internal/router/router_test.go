@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -16,13 +15,12 @@ import (
 )
 
 func TestRouter_DecompressesGzipRequestBody(t *testing.T) {
-	r := chi.NewRouter()
-	r.Use(router.Decompress)
-	r.Post("/echo", func(w http.ResponseWriter, req *http.Request) {
+	mux := http.NewServeMux()
+	mux.Handle("POST /echo", router.Decompress(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		body, err := io.ReadAll(req.Body)
 		require.NoError(t, err)
 		w.Write(body)
-	})
+	})))
 
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
@@ -33,7 +31,7 @@ func TestRouter_DecompressesGzipRequestBody(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/echo", &buf)
 	req.Header.Set("Content-Encoding", "gzip")
 	rec := httptest.NewRecorder()
-	r.ServeHTTP(rec, req)
+	mux.ServeHTTP(rec, req)
 
 	assert.Equal(t, "hello", rec.Body.String())
 }

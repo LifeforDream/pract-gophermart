@@ -5,6 +5,7 @@ import (
 
 	"github.com/LifeforDream/pract-gophermart/internal/model"
 	"github.com/LifeforDream/pract-gophermart/internal/repository"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -50,16 +51,7 @@ func (r *OrderRepository) ListByUser(ctx context.Context, userID int64) ([]model
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	var result []model.Order
-	for rows.Next() {
-		var o model.Order
-		if err := rows.Scan(&o.Number, &o.UserID, &o.Status, &o.Accrual, &o.UploadedAt); err != nil {
-			return nil, err
-		}
-		result = append(result, o)
-	}
-	return result, rows.Err()
+	return pgx.CollectRows(rows, pgx.RowToStructByName[model.Order])
 }
 
 func (r *OrderRepository) ListForAccrualUpdate(ctx context.Context, limit int) ([]model.Order, error) {
@@ -71,17 +63,7 @@ func (r *OrderRepository) ListForAccrualUpdate(ctx context.Context, limit int) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-
-	var result []model.Order
-	for rows.Next() {
-		var o model.Order
-		if err := rows.Scan(&o.Number, &o.UserID, &o.Status, &o.Accrual, &o.UploadedAt); err != nil {
-			return nil, err
-		}
-		result = append(result, o)
-	}
-	return result, rows.Err()
+	return pgx.CollectRows(rows, pgx.RowToStructByName[model.Order])
 }
 
 func (r *OrderRepository) UpdateStatus(ctx context.Context, number string, status model.OrderStatus, accrual *float64) error {

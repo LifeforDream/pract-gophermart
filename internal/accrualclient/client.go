@@ -5,11 +5,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"time"
-
-	"go.uber.org/zap"
 )
 
 var ErrOrderNotRegistered = errors.New("order not registered in accrual service")
@@ -32,6 +31,13 @@ const (
 	AccrOrderStatusProcessed  AccrOrderStatus = "PROCESSED"
 )
 
+func (o AccrOrderStatus) IsTerminal() bool {
+	if o == AccrOrderStatusProcessed || o == AccrOrderStatusInvalid {
+		return true
+	}
+	return false
+}
+
 type OrderInfo struct {
 	Order   string          `json:"order"`
 	Status  AccrOrderStatus `json:"status"`
@@ -41,10 +47,10 @@ type OrderInfo struct {
 type Client struct {
 	baseURL string
 	http    *http.Client
-	logger  *zap.Logger
+	logger  *slog.Logger
 }
 
-func New(baseURL string, logger *zap.Logger) *Client {
+func New(baseURL string, logger *slog.Logger) *Client {
 	return &Client{baseURL: baseURL, http: &http.Client{Timeout: 5 * time.Second}, logger: logger}
 }
 
@@ -71,11 +77,11 @@ func (c *Client) GetOrder(ctx context.Context, number string) (*OrderInfo, error
 	case http.StatusTooManyRequests:
 		seconds, err := strconv.Atoi(resp.Header.Get("Retry-After"))
 		if err != nil {
-			c.logger.Warn("malformed Retry-After header", zap.Error(err))
+			c.logger.Warn("malformed Retry-After header", "error", err)
 			seconds = 2 // some default
 		}
 		return nil, RateLimitError{RetryAfter: time.Duration(seconds) * time.Second}
 	default:
-		return nil, fmt.Errorf("accrual service return unexpected status %d", resp.StatusCode)
+		return nil, fmt.Errorf("accrual service returned unexpected status %d", resp.StatusCode)
 	}
 }
