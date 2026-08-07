@@ -1,0 +1,241 @@
+basePath: /
+definitions:
+  handler.balanceResponse:
+    properties:
+      current:
+        type: number
+      withdrawn:
+        type: number
+    type: object
+  handler.credentialsRequest:
+    properties:
+      login:
+        type: string
+      password:
+        type: string
+    type: object
+  handler.orderResponse:
+    properties:
+      accrual:
+        type: number
+      number:
+        type: string
+      status:
+        type: string
+      uploaded_at:
+        type: string
+    type: object
+  handler.withdrawRequest:
+    properties:
+      order:
+        type: string
+      sum:
+        type: number
+    type: object
+  handler.withdrawalResponse:
+    properties:
+      order:
+        type: string
+      processed_at:
+        type: string
+      sum:
+        type: number
+    type: object
+info:
+  contact: {}
+  description: Loyalty points accrual/accumulation HTTP API.
+  title: Gophermart API
+  version: "1.0"
+paths:
+  /api/user/balance:
+    get:
+      description: Returns the user's current loyalty points balance and lifetime
+        withdrawn total.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.balanceResponse'
+        "401":
+          description: User not authenticated
+        "500":
+          description: Internal server error
+      security:
+      - BearerAuth: []
+      summary: Get current balance
+      tags:
+      - balance
+  /api/user/balance/withdraw:
+    post:
+      consumes:
+      - application/json
+      description: Requests a withdrawal of points against a (hypothetical) new order
+        number.
+      parameters:
+      - description: Order number and sum to withdraw
+        in: body
+        name: withdrawal
+        required: true
+        schema:
+          $ref: '#/definitions/handler.withdrawRequest'
+      responses:
+        "200":
+          description: Withdrawal registered
+        "400":
+          description: Malformed request
+        "401":
+          description: User not authenticated
+        "402":
+          description: Insufficient balance
+        "422":
+          description: Invalid order number or withdrawal sum
+        "500":
+          description: Internal server error
+      security:
+      - BearerAuth: []
+      summary: Withdraw points
+      tags:
+      - balance
+  /api/user/login:
+    post:
+      consumes:
+      - application/json
+      description: Authenticates by login/password.
+      parameters:
+      - description: Login and password
+        in: body
+        name: credentials
+        required: true
+        schema:
+          $ref: '#/definitions/handler.credentialsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Authenticated; token in the Authorization response header
+        "400":
+          description: Malformed request
+        "401":
+          description: Invalid login/password pair
+        "500":
+          description: Internal server error
+      summary: Authenticate a user
+      tags:
+      - auth
+  /api/user/orders:
+    get:
+      description: Returns the user's uploaded order numbers, processing statuses,
+        and accrual info, newest upload first.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/handler.orderResponse'
+            type: array
+        "204":
+          description: No orders to return
+        "401":
+          description: User not authenticated
+        "500":
+          description: Internal server error
+      security:
+      - BearerAuth: []
+      summary: List uploaded orders
+      tags:
+      - orders
+    post:
+      consumes:
+      - text/plain
+      description: Uploads an order number for accrual calculation. The number is
+        validated with the Luhn algorithm.
+      parameters:
+      - description: Order number
+        in: body
+        name: number
+        required: true
+        schema:
+          type: string
+      produces:
+      - text/plain
+      responses:
+        "200":
+          description: Order was already uploaded by this user
+        "202":
+          description: New order accepted for processing
+        "400":
+          description: Malformed request
+        "401":
+          description: User not authenticated
+        "409":
+          description: Order already uploaded by another user
+        "422":
+          description: Invalid order number format
+        "500":
+          description: Internal server error
+      security:
+      - BearerAuth: []
+      summary: Submit an order number
+      tags:
+      - orders
+  /api/user/register:
+    post:
+      consumes:
+      - application/json
+      description: Registers a user by login/password and logs them in automatically
+        on success.
+      parameters:
+      - description: Login and password
+        in: body
+        name: credentials
+        required: true
+        schema:
+          $ref: '#/definitions/handler.credentialsRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: User registered and authenticated; token in the Authorization
+            response header
+        "400":
+          description: Malformed request
+        "409":
+          description: Login already taken
+        "500":
+          description: Internal server error
+      summary: Register a new user
+      tags:
+      - auth
+  /api/user/withdrawals:
+    get:
+      description: Returns the user's points withdrawals, newest first.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/handler.withdrawalResponse'
+            type: array
+        "204":
+          description: No withdrawals to return
+        "401":
+          description: User not authenticated
+        "500":
+          description: Internal server error
+      security:
+      - BearerAuth: []
+      summary: List withdrawals
+      tags:
+      - balance
+securityDefinitions:
+  BearerAuth:
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"
